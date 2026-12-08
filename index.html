@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Habits</title>
+  <meta name="description" content="Einfacher Habit-Tracker – funktioniert offline, Daten bleiben auf deinem Gerät.">
+
+  <!-- Farben der System-/Statusleiste, passend zu Hell/Dunkel -->
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+
+  <!-- Als App vom Homebildschirm starten (ohne Browserleiste) -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Habits">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <!-- ============ Bildschirm 1: Heute ============ -->
+  <section class="view" id="view-today" aria-labelledby="title-today">
+    <header class="topbar">
+      <div class="topbar-row">
+        <div>
+          <p class="eyebrow" id="today-date">&nbsp;</p>
+          <h1 id="title-today">Heute</h1>
+        </div>
+        <div class="topbar-actions">
+          <button class="icon-btn" type="button" data-action="settings" aria-label="Einstellungen"></button>
+          <button class="icon-btn primary" type="button" data-action="add" aria-label="Habit hinzufügen"></button>
+        </div>
+      </div>
+      <div class="progress" id="today-progress" hidden>
+        <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+        <p class="progress-text" id="progress-text"></p>
+      </div>
+    </header>
+
+    <main class="content">
+      <ul class="habit-list" id="habit-list"></ul>
+
+      <div class="empty" id="today-empty" hidden>
+        <div class="empty-emoji" aria-hidden="true">🌱</div>
+        <h2>Noch keine Habits</h2>
+        <p>Lege deinen ersten Habit an und hake ihn jeden Tag ab.</p>
+        <button class="btn primary" type="button" data-action="add">Ersten Habit anlegen</button>
+      </div>
+
+      <p class="hint" id="today-hint" hidden>Tippen zum Abhaken · lange drücken zum Bearbeiten oder Löschen</p>
+    </main>
+  </section>
+
+  <!-- ============ Bildschirm 2: Verlauf ============ -->
+  <section class="view" id="view-history" aria-labelledby="title-history" hidden>
+    <header class="topbar">
+      <div class="topbar-row">
+        <div>
+          <p class="eyebrow">Letzte 8 Wochen</p>
+          <h1 id="title-history">Verlauf</h1>
+        </div>
+        <div class="topbar-actions">
+          <button class="icon-btn" type="button" data-action="settings" aria-label="Einstellungen"></button>
+        </div>
+      </div>
+    </header>
+
+    <main class="content">
+      <div class="legend" id="history-legend" hidden>
+        <span><i class="swatch done"></i>erledigt</span>
+        <span><i class="swatch missed"></i>verpasst</span>
+        <span><i class="swatch neutral"></i>vor Start / Zukunft</span>
+      </div>
+      <p class="hint top" id="history-hint" hidden>Tippe auf einen Tag, um ihn nachträglich abzuhaken oder abzuwählen.</p>
+
+      <div id="history-list"></div>
+
+      <div class="empty" id="history-empty" hidden>
+        <div class="empty-emoji" aria-hidden="true">📅</div>
+        <h2>Noch kein Verlauf</h2>
+        <p>Sobald du Habits angelegt hast, siehst du hier deine letzten 8 Wochen.</p>
+      </div>
+    </main>
+  </section>
+
+  <!-- ============ Tab-Leiste ============ -->
+  <nav class="tabbar" role="tablist" aria-label="Navigation">
+    <button class="tab" type="button" role="tab" data-tab="today" aria-selected="true" aria-controls="view-today">
+      <span class="tab-icon" data-icon="today"></span><span>Heute</span>
+    </button>
+    <button class="tab" type="button" role="tab" data-tab="history" aria-selected="false" aria-controls="view-history">
+      <span class="tab-icon" data-icon="history"></span><span>Verlauf</span>
+    </button>
+  </nav>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <input type="file" id="import-file" accept="application/json,.json" hidden>
+
+  <noscript>
+    <p class="noscript">Diese App benötigt JavaScript.</p>
+  </noscript>
+</body>
+</html>
