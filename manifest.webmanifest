@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Habits – Gewohnheiten tracken",
   "short_name": "Habits",
-  "description": "Einfacher Habit-Tracker. Funktioniert offline, Daten bleiben auf deinem Gerät.",
+  "description": "Habit-Tracker mit To-do-Liste. Funktioniert offline, Daten bleiben auf deinem Gerät.",
   "lang": "de",
   "dir": "ltr",
   "start_url": "./",
@@ -12,6 +12,10 @@
   "background_color": "#f2f2f7",
   "theme_color": "#f2f2f7",
   "categories": ["productivity", "health", "lifestyle"],
+  "shortcuts": [
+    { "name": "Neues To-do", "short_name": "To-do", "url": "./?add=todo", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Verlauf", "url": "./?tab=history", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ],
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

@@ -1,6 +1,6 @@
 # Habits – Habit-Tracker als PWA
 
-Eine kleine Web-App zum Abhaken von Gewohnheiten. Sie lässt sich auf dem Handy zum Homebildschirm hinzufügen, startet dann ohne Browserleiste wie eine normale App und funktioniert offline. Alle Daten bleiben auf deinem Gerät, es gibt weder Konto noch Server.
+Eine kleine Web-App zum Abhaken von Gewohnheiten, mit einer einfachen To-do-Liste. Sie lässt sich auf dem Handy zum Homebildschirm hinzufügen, startet dann ohne Browserleiste wie eine normale App und funktioniert offline. Alle Daten bleiben auf deinem Gerät, es gibt weder Konto noch Server.
 
 ## Dateien
 
@@ -67,6 +67,8 @@ Hinweis: Die App auf dem Homebildschirm hat einen eigenen Speicher, getrennt von
 - **Abhaken:** Tippe auf den Habit.
 - **Bearbeiten, Verschieben, Löschen:** Drücke lange auf den Habit (am Computer: Rechtsklick).
 - **Verlauf:** Tippe auf einen vergangenen Tag, um ihn nachträglich abzuhaken oder abzuwählen.
+- **To-dos:** Tippe oben ins Feld und bestätige mit „Fertig“ oder **+**. Tippen hakt ein To-do ab, dann wandert es nach „Erledigt“. Lange drücken öffnet Bearbeiten und Löschen; nach dem Löschen kannst du es im Hinweis unten rückgängig machen.
+- **Zahl am App-Icon:** Unter Zahnrad → „App-Icon“ einschalten. Das App-Icon zeigt dann die Anzahl offener To-dos (iPhone: ab iOS 16.4, nur in der installierten App).
 - **Backup:** Über das Zahnrad → **Daten exportieren**. Auf dem iPhone öffnet sich das Teilen-Menü, dort wählst du **„In Dateien sichern“**. Mit **Daten importieren** spielst du ein Backup wieder ein. Dabei werden die aktuellen Daten ersetzt.
 
 ## Wie gerechnet wird

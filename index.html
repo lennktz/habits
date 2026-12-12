@@ -91,6 +91,48 @@
     </main>
   </section>
 
+  <!-- ============ Bildschirm 3: To-dos ============ -->
+  <section class="view" id="view-todos" aria-labelledby="title-todos" hidden>
+    <header class="topbar">
+      <div class="topbar-row">
+        <div>
+          <p class="eyebrow" id="todo-count">&nbsp;</p>
+          <h1 id="title-todos">To-dos</h1>
+        </div>
+        <div class="topbar-actions">
+          <button class="icon-btn" type="button" data-action="settings" aria-label="Einstellungen"></button>
+        </div>
+      </div>
+      <form class="todo-add" id="todo-add-form" autocomplete="off">
+        <input class="field" id="todo-input" type="text" maxlength="200" enterkeyhint="done"
+               autocapitalize="sentences" placeholder="Was musst du erledigen?" aria-label="Neues To-do">
+        <button class="icon-btn primary" type="submit" data-icon="plus" aria-label="To-do hinzufügen"></button>
+      </form>
+    </header>
+
+    <main class="content">
+      <ul class="todo-list" id="todo-list"></ul>
+
+      <div class="empty small-empty" id="todo-empty" hidden>
+        <div class="empty-emoji" aria-hidden="true" id="todo-empty-emoji">📝</div>
+        <h2 id="todo-empty-title">Noch keine To-dos</h2>
+        <p id="todo-empty-text">Tippe oben ein, was du erledigen musst.</p>
+      </div>
+
+      <div class="done-section" id="todo-done-section" hidden>
+        <div class="done-head">
+          <button class="done-toggle" type="button" id="todo-done-toggle" aria-expanded="true">
+            <span class="chev" aria-hidden="true">›</span><span id="todo-done-title">Erledigt</span>
+          </button>
+          <button class="link-btn" type="button" id="todo-clear-done">Erledigte löschen</button>
+        </div>
+        <ul class="todo-list" id="todo-done-list"></ul>
+      </div>
+
+      <p class="hint" id="todo-hint" hidden>Tippen zum Abhaken · lange drücken zum Bearbeiten oder Löschen</p>
+    </main>
+  </section>
+
   <!-- ============ Tab-Leiste ============ -->
   <nav class="tabbar" role="tablist" aria-label="Navigation">
     <button class="tab" type="button" role="tab" data-tab="today" aria-selected="true" aria-controls="view-today">
@@ -98,6 +140,9 @@
     </button>
     <button class="tab" type="button" role="tab" data-tab="history" aria-selected="false" aria-controls="view-history">
       <span class="tab-icon" data-icon="history"></span><span>Verlauf</span>
+    </button>
+    <button class="tab" type="button" role="tab" data-tab="todos" aria-selected="false" aria-controls="view-todos">
+      <span class="tab-icon" data-icon="todos"></span><span>To-dos</span>
     </button>
   </nav>
 

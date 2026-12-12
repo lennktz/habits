@@ -7,7 +7,7 @@
 (() => {
   const STORAGE_KEY = 'habit-tracker:v1';
   const META_KEY = 'habit-tracker:meta';
-  const APP_VERSION = '1.0.0';
+  const APP_VERSION = '1.1.0';
   const WEEKS = 8;
   const LONG_PRESS_MS = 480;
   const QUICK_EMOJIS = ['💧', '🏃', '📚', '🧘', '🥗', '😴', '🦷', '💊', '✍️', '🚶', '💪', '🧹', '📵', '🎸', '🌱', '🙏'];
@@ -55,6 +55,7 @@
     down: svg('<path d="M12 5v14M6 13l6 6 6-6"/>'),
     download: svg('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'),
     upload: svg('<path d="M12 16V5M7 10l5-5 5 5M5 20h14"/>'),
+    todos: svg('<path d="M11 6.5h9M11 12h9M11 17.5h9"/><path d="m3.8 6.6 1.6 1.6 2.8-3.2M3.8 12.1l1.6 1.6 2.8-3.2"/><circle cx="5.8" cy="17.5" r="1.6"/>', 1.9),
   };
 
   /* ---------- Kleine DOM-Hilfe (Nutzertext nur via textContent) ---------- */
@@ -92,7 +93,8 @@
 
   /* ---------- Daten ---------- */
   // Habit im Speicher: { id, name, emoji, createdAt: "YYYY-MM-DD", done: Set<"YYYY-MM-DD"> }
-  let state = { habits: [] };
+  // To-do: { id, text, done: boolean, createdAt: Zeitstempel, doneAt: Zeitstempel | null }
+  let state = { habits: [], todos: [] };
 
   function serialize() {
     return {
@@ -105,6 +107,7 @@
         createdAt: hb.createdAt,
         done: [...hb.done].sort(),
       })),
+      todos: state.todos.map((t) => ({ id: t.id, text: t.text, done: t.done, createdAt: t.createdAt, doneAt: t.doneAt })),
     };
   }
 
@@ -131,16 +134,33 @@
         return { id, name, emoji, createdAt, done };
       })
       .filter(Boolean);
-    return { habits };
+
+    const hasTodos = Array.isArray(obj.todos);
+    const seenTodo = new Set();
+    const todos = (hasTodos ? obj.todos : [])
+      .map((raw) => {
+        if (!raw || typeof raw !== 'object') return null;
+        const text = typeof raw.text === 'string' ? raw.text.trim().slice(0, 200) : '';
+        if (!text) return null;
+        let id = typeof raw.id === 'string' && raw.id ? raw.id.slice(0, 64) : uid();
+        while (seenTodo.has(id)) id = uid();
+        seenTodo.add(id);
+        const done = raw.done === true;
+        const createdAt = Number.isFinite(raw.createdAt) ? raw.createdAt : Date.now();
+        const doneAt = done && Number.isFinite(raw.doneAt) ? raw.doneAt : (done ? createdAt : null);
+        return { id, text, done, createdAt, doneAt };
+      })
+      .filter(Boolean);
+    return { habits, todos, hasTodos };
   }
 
   function load() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      state = raw ? normalizeData(JSON.parse(raw)) : { habits: [] };
+      state = raw ? normalizeData(JSON.parse(raw)) : { habits: [], todos: [] };
     } catch (err) {
       console.error('Daten konnten nicht geladen werden', err);
-      state = { habits: [] };
+      state = { habits: [], todos: [] };
     }
   }
 
@@ -211,12 +231,18 @@
   }
 
   let toastTimer;
-  function toast(text) {
+  function toast(text, action) {
     const el = els.toast;
-    el.textContent = text;
+    el.replaceChildren(h('span', { text }));
+    if (action) {
+      el.append(h('button', {
+        class: 'toast-action', type: 'button', text: action.label,
+        onclick: () => { el.classList.remove('show'); action.onClick(); },
+      }));
+    }
     el.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+    toastTimer = setTimeout(() => el.classList.remove('show'), action ? 4500 : 2600);
   }
 
   function restartAnimation(el, cls) {
@@ -434,6 +460,177 @@
       `${habit.name}, ${fmtCell.format(date)}: ${done ? 'erledigt' : k === tk ? 'offen' : 'verpasst'}`);
   }
 
+  /* ---------- Bildschirm „To-dos“ ---------- */
+  let todoRenderTimer;
+
+  function renderTodos() {
+    clearTimeout(todoRenderTimer);
+    const open = state.todos.filter((t) => !t.done);
+    const done = state.todos.filter((t) => t.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
+    const showDone = readMeta().showDone !== false;
+
+    els.todoCount.textContent = open.length
+      ? `${open.length} offen`
+      : state.todos.length ? 'Alles erledigt' : 'Deine Aufgaben';
+    els.todoList.replaceChildren(...open.map((t) => h('li', {}, buildTodoItem(t))));
+
+    els.todoEmpty.hidden = open.length > 0;
+    if (!open.length) {
+      const allDone = done.length > 0;
+      els.todoEmptyEmoji.textContent = allDone ? '🎉' : '📝';
+      els.todoEmptyTitle.textContent = allDone ? 'Alles erledigt' : 'Noch keine To-dos';
+      els.todoEmptyText.textContent = allDone ? 'Gönn dir eine Pause.' : 'Tippe oben ein, was du erledigen musst.';
+    }
+
+    els.todoDoneSection.hidden = done.length === 0;
+    els.todoDoneTitle.textContent = `Erledigt (${done.length})`;
+    els.todoDoneToggle.setAttribute('aria-expanded', String(showDone));
+    els.todoDoneList.replaceChildren(...(showDone ? done.map((t) => h('li', {}, buildTodoItem(t))) : []));
+    els.todoHint.hidden = state.todos.length === 0;
+  }
+
+  function buildTodoItem(todo) {
+    const item = h('button', { class: `todo${todo.done ? ' done' : ''}`, type: 'button', role: 'checkbox', dataset: { id: todo.id } },
+      h('span', { class: 'check', 'aria-hidden': 'true', html: ICON.check }),
+      h('span', { class: 'todo-text', text: todo.text }));
+    item.setAttribute('aria-checked', String(todo.done));
+    item.addEventListener('click', () => toggleTodo(todo, item));
+    attachLongPress(item, () => openTodoActions(todo));
+    return item;
+  }
+
+  function saveTodos() {
+    save();
+    updateBadge();
+  }
+
+  function addTodo(text) {
+    const clean = String(text || '').trim().slice(0, 200);
+    if (!clean) return false;
+    state.todos.push({ id: uid(), text: clean, done: false, createdAt: Date.now(), doneAt: null });
+    saveTodos();
+    renderTodos();
+    return true;
+  }
+
+  function toggleTodo(todo, item) {
+    todo.done = !todo.done;
+    todo.doneAt = todo.done ? Date.now() : null;
+    saveTodos();
+    item.classList.toggle('done', todo.done);
+    item.setAttribute('aria-checked', String(todo.done));
+    if (todo.done) {
+      restartAnimation(item, 'pop');
+      haptic(12);
+    }
+    // Kurz warten, damit die Animation sichtbar ist, dann in die richtige Liste verschieben
+    clearTimeout(todoRenderTimer);
+    todoRenderTimer = setTimeout(renderTodos, todo.done ? 650 : 250);
+  }
+
+  function openTodoActions(todo) {
+    openSheet((close) => h('div', {},
+      h('div', { class: 'sheet-head' }, h('h2', { class: 'sheet-title', text: todo.text })),
+      h('div', { class: 'action-group' },
+        h('button', { class: 'action', type: 'button', onclick: () => openTodoForm(todo) },
+          h('span', { html: ICON.edit }), 'Bearbeiten'),
+        h('button', { class: 'action danger', type: 'button', onclick: () => { close(); deleteTodo(todo); } },
+          h('span', { html: ICON.trash }), 'Löschen')),
+      h('div', { class: 'btn-row' },
+        h('button', { class: 'btn secondary', type: 'button', text: 'Abbrechen', onclick: close }))),
+    { label: 'To-do-Aktionen' });
+  }
+
+  function openTodoForm(todo) {
+    openSheet((close) => {
+      const input = h('input', {
+        class: 'field', id: 'todo-edit', type: 'text', maxlength: '200', autocomplete: 'off',
+        autocapitalize: 'sentences', enterkeyhint: 'done',
+      });
+      input.value = todo.text;
+      input.addEventListener('input', () => input.classList.remove('invalid'));
+      const form = h('form', { novalidate: true },
+        h('h2', { class: 'sheet-title', text: 'To-do bearbeiten' }),
+        h('label', { class: 'label', for: 'todo-edit', text: 'Was musst du erledigen?' }),
+        input,
+        h('div', { class: 'btn-row' },
+          h('button', { class: 'btn primary', type: 'submit', text: 'Speichern' }),
+          h('button', { class: 'btn secondary', type: 'button', text: 'Abbrechen', onclick: close })));
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const text = input.value.trim().slice(0, 200);
+        if (!text) {
+          input.classList.add('invalid');
+          input.focus();
+          return;
+        }
+        todo.text = text;
+        saveTodos();
+        close();
+        renderTodos();
+      });
+      return form;
+    }, { label: 'To-do bearbeiten' });
+  }
+
+  function deleteTodo(todo) {
+    const index = state.todos.indexOf(todo);
+    if (index < 0) return;
+    state.todos.splice(index, 1);
+    saveTodos();
+    renderTodos();
+    toast('To-do gelöscht', {
+      label: 'Rückgängig',
+      onClick: () => {
+        state.todos.splice(Math.min(index, state.todos.length), 0, todo);
+        saveTodos();
+        renderCurrent();
+      },
+    });
+  }
+
+  function clearDoneTodos() {
+    const n = state.todos.filter((t) => t.done).length;
+    if (!n) return;
+    confirmSheet({
+      title: `${plural(n, 'erledigtes To-do', 'erledigte To-dos')} löschen?`,
+      message: 'Offene To-dos bleiben erhalten.',
+      confirmText: 'Löschen',
+      danger: true,
+      onConfirm: () => {
+        state.todos = state.todos.filter((t) => !t.done);
+        saveTodos();
+        renderTodos();
+        toast('Erledigte gelöscht');
+      },
+    });
+  }
+
+  /* ---------- Zahl am App-Icon (Badging API) ---------- */
+  const canBadge = () => 'setAppBadge' in navigator;
+
+  function updateBadge() {
+    if (!canBadge()) return;
+    const n = state.todos.filter((t) => !t.done).length;
+    const p = readMeta().badge && n ? navigator.setAppBadge(n) : navigator.clearAppBadge();
+    if (p && p.catch) p.catch(() => {});
+  }
+
+  async function setBadgeEnabled(enabled, checkbox) {
+    if (enabled && 'Notification' in window && Notification.permission !== 'granted') {
+      let perm = 'denied';
+      try { perm = await Notification.requestPermission(); } catch { /* nicht unterstützt */ }
+      if (perm !== 'granted') {
+        checkbox.checked = false;
+        toast('Dafür braucht die App die Erlaubnis für Mitteilungen');
+        return;
+      }
+    }
+    writeMeta({ badge: enabled });
+    updateBadge();
+    toast(enabled ? 'Zahl am App-Icon ist an' : 'Zahl am App-Icon ist aus');
+  }
+
   /* ---------- Bottom Sheets ---------- */
   let activeSheet = null;
 
@@ -642,10 +839,23 @@
           h('button', { class: 'action', type: 'button', onclick: () => els.importInput.click() },
             h('span', { html: ICON.upload }), 'Daten importieren')),
         lastExport,
+        canBadge() ? badgeSettings() : null,
         h('h3', { class: 'section-title', text: 'Über' }),
-        h('p', { class: 'small muted note', text: `Habits ${APP_VERSION} · ${plural(state.habits.length, 'Habit', 'Habits')} · kein Konto, kein Server, funktioniert offline.` }),
+        h('p', { class: 'small muted note', text: `Habits ${APP_VERSION} · ${plural(state.habits.length, 'Habit', 'Habits')} · ${plural(state.todos.length, 'To-do', 'To-dos')} · kein Konto, kein Server, funktioniert offline.` }),
         h('div', { class: 'btn-row' }, h('button', { class: 'btn secondary', type: 'button', text: 'Fertig', onclick: close })));
     }, { label: 'Einstellungen' });
+  }
+
+  function badgeSettings() {
+    const checkbox = h('input', { class: 'switch', type: 'checkbox', role: 'switch', id: 'badge-switch' });
+    checkbox.checked = Boolean(readMeta().badge);
+    checkbox.addEventListener('change', () => setBadgeEnabled(checkbox.checked, checkbox));
+    return h('div', {},
+      h('h3', { class: 'section-title', text: 'App-Icon' }),
+      h('div', { class: 'action-group' },
+        h('label', { class: 'switch-row', for: 'badge-switch' },
+          h('span', { text: 'Offene To-dos als Zahl am App-Icon' }), checkbox)),
+      h('p', { class: 'small muted note', text: 'Auf dem iPhone fragt iOS dafür nach der Erlaubnis für Mitteilungen. Die App schickt dir trotzdem keine Mitteilungen.' }));
   }
 
   const isIOS = () =>
@@ -695,14 +905,20 @@
       return;
     }
     const days = imported.habits.reduce((sum, hb) => sum + hb.done.size, 0);
+    // Ältere Backups ohne To-dos: vorhandene To-dos behalten
+    const todoText = imported.hasTodos
+      ? ` und ${plural(imported.todos.length, 'To-do', 'To-dos')}`
+      : '';
+    const keepText = imported.hasTodos ? '' : ' Deine To-dos bleiben erhalten (die Datei enthält keine).';
     confirmSheet({
       title: 'Backup importieren?',
-      message: `Die Datei enthält ${plural(imported.habits.length, 'Habit', 'Habits')} mit ${plural(days, 'erledigten Tag', 'erledigten Tagen')}. ` +
-        `Deine aktuellen Daten (${plural(state.habits.length, 'Habit', 'Habits')}) werden dabei ersetzt.`,
+      message: `Die Datei enthält ${plural(imported.habits.length, 'Habit', 'Habits')} mit ${plural(days, 'erledigten Tag', 'erledigten Tagen')}${todoText}. ` +
+        `Deine aktuellen Daten werden dabei ersetzt.${keepText}`,
       confirmText: 'Importieren & ersetzen',
       onConfirm: () => {
-        state = imported;
+        state = { habits: imported.habits, todos: imported.hasTodos ? imported.todos : state.todos };
         save();
+        updateBadge();
         renderCurrent();
         toast('Backup importiert');
       },
@@ -718,13 +934,14 @@
 
   /* ---------- Tabs ---------- */
   let currentTab = 'today';
-  const scrollPos = { today: 0, history: 0 };
+  const scrollPos = { today: 0, history: 0, todos: 0 };
 
   function showTab(name) {
     if (name !== currentTab) scrollPos[currentTab] = window.scrollY;
     currentTab = name;
     els.viewToday.hidden = name !== 'today';
     els.viewHistory.hidden = name !== 'history';
+    els.viewTodos.hidden = name !== 'todos';
     for (const t of els.tabs) t.setAttribute('aria-selected', String(t.dataset.tab === name));
     renderCurrent();
     window.scrollTo(0, scrollPos[name] || 0);
@@ -732,6 +949,7 @@
 
   function renderCurrent() {
     if (currentTab === 'history') renderHistory();
+    else if (currentTab === 'todos') renderTodos();
     else renderToday();
   }
 
@@ -793,6 +1011,21 @@
       historyHint: document.getElementById('history-hint'),
       viewToday: document.getElementById('view-today'),
       viewHistory: document.getElementById('view-history'),
+      viewTodos: document.getElementById('view-todos'),
+      todoCount: document.getElementById('todo-count'),
+      todoForm: document.getElementById('todo-add-form'),
+      todoInput: document.getElementById('todo-input'),
+      todoList: document.getElementById('todo-list'),
+      todoEmpty: document.getElementById('todo-empty'),
+      todoEmptyEmoji: document.getElementById('todo-empty-emoji'),
+      todoEmptyTitle: document.getElementById('todo-empty-title'),
+      todoEmptyText: document.getElementById('todo-empty-text'),
+      todoDoneSection: document.getElementById('todo-done-section'),
+      todoDoneToggle: document.getElementById('todo-done-toggle'),
+      todoDoneTitle: document.getElementById('todo-done-title'),
+      todoDoneList: document.getElementById('todo-done-list'),
+      todoClearDone: document.getElementById('todo-clear-done'),
+      todoHint: document.getElementById('todo-hint'),
       tabs: document.querySelectorAll('.tab'),
       toast: document.getElementById('toast'),
       importInput: document.getElementById('import-file'),
@@ -811,6 +1044,18 @@
     });
     for (const t of els.tabs) t.addEventListener('click', () => showTab(t.dataset.tab));
     els.importInput.addEventListener('change', handleImportFile);
+
+    els.todoForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (addTodo(els.todoInput.value)) haptic(8);
+      els.todoInput.value = '';
+      els.todoInput.focus(); // Tastatur offen lassen für das nächste To-do
+    });
+    els.todoDoneToggle.addEventListener('click', () => {
+      writeMeta({ showDone: readMeta().showDone === false });
+      renderTodos();
+    });
+    els.todoClearDone.addEventListener('click', clearDoneTodos);
 
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && activeSheet) activeSheet.close();
@@ -835,7 +1080,16 @@
 
     trackKeyboard();
     load();
-    renderToday();
+
+    // Direktlinks, z. B. aus dem App-Icon-Menü auf Android: ?add=todo oder ?tab=history
+    const params = new URLSearchParams(location.search);
+    const startTab = params.get('add') === 'todo' ? 'todos' : params.get('tab');
+    if (startTab === 'todos' || startTab === 'history') showTab(startTab);
+    else renderToday();
+    if (params.get('add') === 'todo') els.todoInput.focus();
+    if (location.search) history.replaceState(null, '', location.pathname);
+
+    updateBadge();
     registerServiceWorker();
   }
 
